@@ -25,32 +25,32 @@ if recipes:
     print(f"\nCompletion Status:")
     print(json.dumps(completion, indent=2))
 
-# # Example 2: Crafting table - fully collected
-# print("\n" + "="*60)
-# print("Example 2: Crafting Table (Fully Collected)")
-# print("="*60)
-# if recipes:
-#     recipe = recipes[0]
-#     # You've collected all 4 planks
-#     collected = {"oak_planks": 4}
-#     completion = lookup.get_recipe_completion(recipe, collected)
-#     print(f"Completion: {completion['completion_percent']}%")
-#     print(f"Status: {completion['status']}")
+# Example 2: Crafting table - fully collected
+print("\n" + "="*60)
+print("Example 2: Crafting Table (Fully Collected)")
+print("="*60)
+if recipes:
+    recipe = recipes[0]
+    # You've collected all 4 planks
+    collected = {"oak_planks": 4}
+    completion = lookup.get_recipe_completion(recipe, collected)
+    print(f"Completion: {completion['completion_percent']}%")
+    print(f"Status: {completion['status']}")
 
-# # Example 3: Diamond sword - partial collection
-# print("\n" + "="*60)
-# print("Example 3: Diamond Sword")
-# print("="*60)
-# recipes = lookup.get_recipes_for_item("diamond_sword")
-# if recipes:
-#     recipe = recipes[0]
-#     requirements = lookup.get_recipe_requirements(recipe)
-#     print(f"Requirements: {requirements}")
+# Example 3: Diamond sword - partial collection
+print("\n" + "="*60)
+print("Example 3: Diamond Sword")
+print("="*60)
+recipes = lookup.get_recipes_for_item("diamond_sword")
+if recipes:
+    recipe = recipes[0]
+    requirements = lookup.get_recipe_requirements(recipe)
+    print(f"Requirements: {requirements}")
     
-#     # Partial collection
-#     collected = {"diamond": 2, "stick": 1}
-#     completion = lookup.get_recipe_completion(recipe, collected)
-#     print(f"\nCompletion Status:")
-#     print(json.dumps(completion, indent=2))
-# else:
-#     print("No recipes found for diamond_sword")
+    # Partial collection
+    collected = {"diamond": 2, "stick": 1}
+    completion = lookup.get_recipe_completion(recipe, collected)
+    print(f"\nCompletion Status:")
+    print(json.dumps(completion, indent=2))
+else:
+    print("No recipes found for diamond_sword")

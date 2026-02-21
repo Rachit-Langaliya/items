@@ -254,6 +254,135 @@ class MinecraftRecipeLookup:
             "status": "complete" if total_missing == 0 else "incomplete"
         }
 
+    def get_recipe_completion_recursive(self, item_name: str, collected_items: Dict[str, int], depth: int = 0, max_depth: int = 10) -> Dict[str, Any]:
+        """
+        Calculate the total resources needed to craft an item, recursively breaking down
+        into component recipes if needed (e.g., needing oak_log to make planks for crafting_table).
+        
+        Args:
+            item_name: Name of the item to craft (e.g., "crafting_table")
+            collected_items: Dictionary of items already collected
+                            Example: {"oak_log": 2, "oak_planks": 1}
+            depth: Current recursion depth (stops at max_depth to prevent infinite loops)
+            max_depth: Maximum recursion depth (default: 10)
+            
+        Returns:
+            Dictionary containing:
+                - "completion_percent": Overall completion percentage (0-100)
+                - "required": Total direct items needed
+                - "collected": Total items already have
+                - "missing": Total items still needed
+                - "total_requirements": All items needed (recursive)
+                - "details": Per-item breakdown (including components)
+                - "status": "complete" / "incomplete"
+                - "components": Breakdown of recipes needed for components
+                
+        Example:
+            >>> lookup = MinecraftRecipeLookup("1.19.2")
+            >>> collected = {"oak_log": 2}
+            >>> completion = lookup.get_recipe_completion_recursive("crafting_table", collected)
+            >>> print(completion)
+            {
+              "completion_percent": 50.0,
+              "required": 4,
+              "collected": 2,
+              "missing": 2,
+              "total_requirements": {"oak_log": 4},
+              "details": {...},
+              "status": "incomplete",
+              "components": {...}
+            }
+        """
+        if depth > max_depth:
+            return {
+                "error": f"Maximum recursion depth ({max_depth}) reached",
+                "item_name": item_name,
+                "depth": depth
+            }
+        
+        # Get recipes for the item
+        recipes = self.get_recipes_for_item(item_name.lower())
+        if not recipes:
+            return {
+                "item_name": item_name,
+                "completion_percent": 100.0 if collected_items.get(item_name, 0) > 0 else 0.0,
+                "required": 0,
+                "collected": collected_items.get(item_name, 0),
+                "missing": 0,
+                "status": "available" if collected_items.get(item_name, 0) > 0 else "no_recipe",
+                "total_requirements": {},
+                "details": {}
+            }
+        
+        # Use the first recipe
+        recipe = recipes[0]
+        direct_requirements = self.get_recipe_requirements(recipe)
+        
+        # Total requirements (will accumulate recursively)
+        total_requirements = {}
+        component_details = {}
+        details = {}
+        
+        # Process each direct requirement
+        for req_item, req_amount in direct_requirements.items():
+            collected_amount = collected_items.get(req_item, 0)
+            missing_amount = max(0, req_amount - collected_amount)
+            
+            # Add to total requirements
+            total_requirements[req_item] = total_requirements.get(req_item, 0) + req_amount
+            
+            # If we have a shortfall, try to find a recipe for this component
+            if missing_amount > 0 and depth < max_depth:
+                component_recipes = self.get_recipes_for_item(req_item.lower())
+                if component_recipes:
+                    # Recursively get requirements for this component
+                    component_result = self.get_recipe_completion_recursive(
+                        req_item,
+                        collected_items,
+                        depth + 1,
+                        max_depth
+                    )
+                    
+                    # Merge component requirements into total
+                    if "total_requirements" in component_result:
+                        for sub_item, sub_amount in component_result["total_requirements"].items():
+                            # Calculate how many we need to craft
+                            component_recipes_needed = missing_amount
+                            total_requirements[sub_item] = total_requirements.get(sub_item, 0) + (sub_amount * component_recipes_needed)
+                    
+                    component_details[req_item] = component_result
+            
+            # Add to details
+            details[req_item] = {
+                "required": req_amount,
+                "collected": collected_amount,
+                "missing": missing_amount,
+                "percent": round((collected_amount / req_amount * 100) if req_amount > 0 else 0, 2),
+                "has_recipe": len(self.get_recipes_for_item(req_item.lower())) > 0
+            }
+        
+        # Calculate overall completion based on total requirements
+        total_required = sum(total_requirements.values())
+        total_collected = sum(collected_items.get(item, 0) for item in total_requirements.keys())
+        total_missing = total_required - total_collected
+        
+        overall_percent = (total_collected / total_required * 100) if total_required > 0 else 0
+        
+        return {
+            "item_name": item_name,
+            "completion_percent": round(overall_percent, 2),
+            "required": sum(direct_requirements.values()),
+            "collected": sum(min(collected_items.get(item, 0), direct_requirements[item]) for item in direct_requirements),
+            "missing": sum(max(0, direct_requirements[item] - collected_items.get(item, 0)) for item in direct_requirements),
+            "total_requirements": total_requirements,
+            "total_collected": total_collected,
+            "total_missing": total_missing,
+            "details": details,
+            "status": "complete" if total_missing == 0 else "incomplete",
+            "components": component_details if component_details else None,
+            "depth": depth
+        }
+
     def format_shaped_recipe(self, recipe: Dict) -> str:
         """Format a shaped crafting recipe."""
         lines = ["Crafting Type: Shaped (grid-based)"]
